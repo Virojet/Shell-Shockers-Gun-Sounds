@@ -93,7 +93,7 @@ Built-in audio isn't embedded in the script. The first time you pick a sound it 
 
 ## Settings
 
-**Settings** ▸ the **speaker tab** ▸ **Gun Sounds**, under Language and Kill Sounds. It starts as just a **▸ Gun Sounds** heading; click it to open the panel, and it stays open or shut the way you leave it. Inside:
+**Settings** ▸ the **speaker tab** ▸ **Gun Sounds**, under Language and Kill Sounds:
 
 - **Quick start:** **Game sounds** (the game's own sounds everywhere), **Real guns** (each gun gets a matching shot and reload, a USP-S pistol, a swing and a click) and **Memes** (Vine Boom, Tuturu, Punch and Reverb Fart). One click sets every list and plays a sample. The button stays lit while the lists still match it, and **Volume** and **Everyone's weapons** are left alone.
 - **Four lists** in two columns: **Gun shots**, **Gun reload**, **Pistol shots** and **Melee**, each with a **Test** button. Picking a sound plays it, and **Test** plays it again: one shot, or a reload at a real reload's timing (the gun shown, else your last primary, or the pistol).
@@ -118,6 +118,11 @@ The audio URLs use a fixed Git commit, so an existing script version always gets
 - **Sounds:** built-in sounds download from this project on GitHub (jsDelivr is the backup) the first time one is picked, then stay cached in your browser. Your own MP3s never leave your browser.
 
 ## Changelog
+
+### 1.6.4 — 2026-11-18
+- **Gun Sounds is a plain heading now,** like Kill Sounds and the game's own settings: the panel is always shown, with no triangle to open or shut it. **Advanced** stays on the heading's line.
+- **Under Kill Sounds:** if Kill Sounds loaded after Gun Sounds, Gun Sounds moves below it, so Kill Sounds stays beside Language instead of dropping to the bottom of the tab.
+- Your saved picks and every sound stay as they were.
 
 ### 1.6.3 — 2026-10-25
 - **Install count:** an anonymous count of how many browsers run Gun Sounds, so the installs badge above can show it. See [Privacy](#privacy).

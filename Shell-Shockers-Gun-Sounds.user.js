@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.3
+// @version      1.6.4
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -94,7 +94,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.3";
+  const VERSION = "1.6.4";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -468,8 +468,8 @@
   const presetOf = p => PRESETS.find(pr => { const want = presetPicks(pr); return KEYS.every(k => p[k] === want[k]); });
   // What only Advanced shows: the pistol reload, the empty click, a gun's own picks and Everyone's weapons.
   const hiddenInUse = p => p.everyone || KEYS.some(k => (k.includes(":") || SLOTS.some(s => s.id === k && s.more)) && p[k] !== DEFAULTS[k]);
-  // How the panel looks stays as the player left it: `open` (the Gun Sounds heading, like a Notion toggle: shut until
-  // they open it) and `more` (Advanced; until they choose, it's open only if they already use something in it).
+  // How the panel looks stays as the player left it: `more` (Advanced; until they choose, it's open only if they already
+  // use something in it).
   function readUi() {
     try { const v = JSON.parse(localStorage.getItem(UI_STORE)); if (v && typeof v === "object") return v; } catch { /* no storage */ }
     return {};
@@ -477,7 +477,6 @@
   function writeUi(patch) {
     try { localStorage.setItem(UI_STORE, JSON.stringify({ ...readUi(), ...patch })); } catch { /* kept for this visit */ }
   }
-  const readOpen = () => readUi().open === true;
   const readMore = () => typeof readUi().more === "boolean" ? readUi().more : hiddenInUse(saved);
 
   /* ---- Built-in sounds, from GitHub ----
@@ -890,15 +889,6 @@
 #${CELL} .ssg-slots selectedcontent { font-size: inherit; }
 #${CELL} .ssg-top { display: flex; align-items: center; min-width: 0; }
 #${CELL} .ssg-top h3 { flex: 1 1 auto; }
-#${CELL} .ssg-head-toggle { display: inline-flex; align-items: center; gap: .45em; margin: 0; padding: 0; border: 0; background: none;
-  box-shadow: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-shadow: inherit;
-  text-align: left; cursor: pointer; }
-#${CELL} .ssg-head-toggle:hover .ssg-tri { opacity: .7; }
-#${CELL} .ssg-head-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
-#${CELL} .ssg-tri { flex: none; width: 0; height: 0; border-block: .42em solid transparent; border-inline-start: .7em solid currentColor;
-  transition: transform .15s ease; }
-#${CELL} .ssg-head-toggle[aria-expanded=true] .ssg-tri { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { #${CELL} .ssg-tri { transition: none; } }
 #${CELL} .ssg-top .ss_button, #${CELL} .ssg-presets .ss_button, #${CELL} .ssg-extra .ss_button { min-width: 0; margin: 0; padding-inline: .6em; }
 #${CELL} .ssg-intro { margin: 0 0 .1em 2px; font-size: .85em; font-weight: 700; }
 #${CELL} .ssg-presets { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; margin: .3em 0 .1em 0; }
@@ -1097,21 +1087,11 @@
     const toggle = el("button", "ss_button btn_blue bevel_blue btn_sm");
     toggle.type = "button";
     toggle.addEventListener("click", () => setMore(!me.more));
-    // The heading is a toggle like a Notion one: a triangle that points right when shut and down when open.
-    const head = el("button", "ssg-head-toggle");
-    head.type = "button";
-    head.id = CELL + "-toggle";
-    head.setAttribute("aria-controls", CELL + "-body");
-    head.append(el("span", "ssg-tri"), el("span", null, "Gun Sounds"));
-    head.addEventListener("click", () => setOpen(!me.open));
-    const top = el("div", "ssg-top"), title = el("h3", "margin-bottom-none h-short");
-    title.append(head);
-    top.append(title, toggle);
+    // A plain heading, like Kill Sounds and the game's own: the panel is always shown.
+    const top = el("div", "ssg-top");
+    top.append(el("h3", "margin-bottom-none h-short", "Gun Sounds"), toggle);
     const intro = el("div", "ssg-intro text_blue4", "Pick a sound for each action. It plays when you pick it. Press Confirm to keep it.");
-    const body = el("div", "ssg-body");
-    body.id = CELL + "-body";
-    body.append(intro, presets, gunRow, slotGrid, bottom, extra);
-    cell.append(top, body);
+    cell.append(top, intro, presets, gunRow, slotGrid, bottom, extra);
     grid.append(cell);
 
     let style = document.getElementById(CELL + "-style");
@@ -1132,7 +1112,7 @@
 
     // The popup opening or closing puts the saved settings back in the controls, so a change only stays if Confirm
     // saved it (Cancel, the X and Esc all leave things as they were).
-    const me = { cell, slots, range, value, everyone, gunSelect, gunRow, extra, toggle, head, body, presetBtns, gun: "", open: readOpen(), more: readMore(), io: null, shown: null };
+    const me = { cell, slots, range, value, everyone, gunSelect, gunRow, extra, toggle, presetBtns, gun: "", more: readMore(), io: null, shown: null };
     me.io = new IntersectionObserver(entries => {
       const shown = entries[entries.length - 1].isIntersecting;
       if (ui !== me || shown === me.shown) return;
@@ -1142,19 +1122,9 @@
     });
     me.io.observe(cell.closest("#settings") || grid);
     ui = me;
-    setOpen(me.open, false);
     setMore(me.more, false);
     revert({ ...saved });
     paint();
-  }
-  // The Gun Sounds heading: shows or hides everything under it (and Advanced, which only matters while it's open).
-  function setOpen(open, remember = true) {
-    if (!ui) return;
-    ui.open = open;
-    ui.body.hidden = ui.toggle.hidden = !open;
-    ui.head.setAttribute("aria-expanded", String(open));
-    if (remember) writeUi({ open });
-    if (open) paint();   // lists that were hidden get the theme's colours
   }
   // Advanced: the pistol reload and empty click lists, one gun at a time, Everyone's weapons, Export and Import.
   function setMore(more, remember = true) {
@@ -1344,6 +1314,16 @@
     if (!running) return;
     if (!hooked || hooked.B !== window.BAWK || hooked.B.play !== hooked.wrap) hook();
     if (!ui || !ui.cell.isConnected) injectUI();
+    else keepBelowKillSounds();
+  }
+  // Kill Sounds takes one column, beside Language; this cell takes the whole row. A Kill Sounds from before 1.2.3 adds
+  // itself at the end, so if it came in after this cell it would sit below it and leave a gap beside Language. Then this
+  // cell moves to the end, under it.
+  function keepBelowKillSounds() {
+    const kill = document.getElementById("ss-kill-sounds");
+    if (kill && kill.parentNode === ui.cell.parentNode && ui.cell.compareDocumentPosition(kill) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      ui.cell.parentNode.append(ui.cell);
+    }
   }
   function start() {
     if (running) return;
