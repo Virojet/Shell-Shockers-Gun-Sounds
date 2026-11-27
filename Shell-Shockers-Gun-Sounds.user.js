@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.4
+// @version      1.6.5
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -10,6 +10,7 @@
 // @downloadURL  https://raw.githubusercontent.com/Virojet/Shell-Shockers-Gun-Sounds/main/Shell-Shockers-Gun-Sounds.user.js
 // @updateURL    https://raw.githubusercontent.com/Virojet/Shell-Shockers-Gun-Sounds/main/Shell-Shockers-Gun-Sounds.user.js
 // @match        *://*.shellshock.io/*
+// @match        *://*.algebra.best/*
 // @match        *://*.algebra.vip/*
 // @match        *://*.biologyclass.club/*
 // @match        *://*.deadlyegg.com/*
@@ -64,6 +65,27 @@
 // @match        *://*.zygote.cafe/*
 // @match        *://*.shellshockers.best/*
 // @match        *://*.eggboy.me/*
+// @match        *://*.algebra.monster/*
+// @match        *://*.combateggs.com/*
+// @match        *://*.deathegg.life/*
+// @match        *://*.eggbattle.com/*
+// @match        *://*.egggames.best/*
+// @match        *://*.eggshock.com/*
+// @match        *://*.eggshock.me/*
+// @match        *://*.eggshock.net/*
+// @match        *://*.eggshooter.best/*
+// @match        *://*.eggshooter.com/*
+// @match        *://*.eggwarfare.com/*
+// @match        *://*.eggwars.io/*
+// @match        *://*.scrambled.best/*
+// @match        *://*.shellgame.me/*
+// @match        *://*.shellplay.live/*
+// @match        *://*.shellshock.guru/*
+// @match        *://*.shellshockers.ca/*
+// @match        *://*.shellshockers.today/*
+// @match        *://*.shellshockers.website/*
+// @match        *://*.shellshockers.wiki/*
+// @match        *://*.yolk.monster/*
 // @grant        none
 // @run-at       document-start
 // ==/UserScript==
@@ -94,7 +116,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.4";
+  const VERSION = "1.6.5";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -635,23 +657,53 @@
     }
     return own;
   }
+  const RESUME_STALE_MS = 400;
+  function dropVoice(v) {
+    voices.delete(v);
+    v.cancelled = true;
+    try { v.g.disconnect(); } catch { /* already gone */ }
+    if (!v.started && typeof v.src.onended === "function") {
+      try { v.src.onended(); } catch { /* ignore */ }
+    }
+  }
   function play(buf, volume, to, delay = 0) {
     if (!buf || volume <= 0) return null;
     const { ctx, node } = output();
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    if (ctx.state === "closed") return null;
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = buf;
     g.gain.value = volume;
     src.connect(g); g.connect(to || node);
-    src.start(delay > 0 ? ctx.currentTime + delay : 0);
-    const v = { src, g, ctx, mine: !to };
+    const v = { src, g, ctx, mine: !to, started: false, cancelled: false, fade: null };
     voices.add(v);
     // A listener, not onended: the game sets onended on the sources it gets back to free its channel.
     src.addEventListener("ended", () => { voices.delete(v); try { g.disconnect(); } catch { /* already gone */ } });
+    if (ctx.state === "suspended" || ctx.state === "interrupted") {
+      const queuedAt = performance.now();
+      Promise.resolve(ctx.resume()).then(() => {
+        if (!running || v.cancelled || ctx.state !== "running" || performance.now() - queuedAt > RESUME_STALE_MS) {
+          dropVoice(v);
+          return;
+        }
+        const remDelay = delay > 0 ? Math.max(0, delay - (performance.now() - queuedAt) / 1000) : 0;
+        try {
+          src.start(remDelay > 0 ? ctx.currentTime + remDelay : 0);
+          v.started = true;
+          if (v.fade) fadeAt(src, v.fade.after, v.fade.speed);
+        } catch { dropVoice(v); }
+      }, () => dropVoice(v));
+    } else if (ctx.state === "running") {
+      src.start(delay > 0 ? ctx.currentTime + delay : 0);
+      v.started = true;
+    } else {
+      dropVoice(v);
+      return null;
+    }
     if (voices.size > MAX_VOICES) fade([...voices].find(x => !x.mine) || voices.values().next().value);
     return src;
   }
   function fade(v) {
+    if (!v.started) { dropVoice(v); return; }
     voices.delete(v);
     try {
       const t = v.ctx.currentTime;
@@ -665,6 +717,11 @@
   function fadeAt(src, after, speed = 0.05) {
     const v = [...voices].find(x => x.src === src);
     if (!v) return;
+    if (!v.started) {
+      if (after <= 0) dropVoice(v);
+      else v.fade = { after, speed };
+      return;
+    }
     try {
       const t = v.ctx.currentTime + Math.max(0, after);
       v.g.gain.cancelScheduledValues(v.ctx.currentTime);
