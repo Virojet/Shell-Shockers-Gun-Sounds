@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.5
+// @version      1.6.6
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -116,7 +116,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.5";
+  const VERSION = "1.6.6";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -862,14 +862,53 @@
   }
 
   let hooked = null;   // { B, orig, wrap }
+  // Other sound mods wrap BAWK.play too. One that marks its wrapper with a Symbol-keyed { orig } (this script, Gojo
+  // Theme) can be looked through to the function it wraps; an unmarked one (or the game's own play) ends the walk.
+  function innerOf(fn) {
+    try {
+      for (const k of Object.getOwnPropertySymbols(fn)) {
+        const s = fn[k];
+        if (s && typeof s === "object" && typeof s.orig === "function") return s.orig;
+      }
+    } catch { /* unreadable: treat as unmarked */ }
+    return null;
+  }
+  // This script's wrapper anywhere in the chain (an earlier hook another mod has wrapped since), or null.
+  function ownIn(fn) {
+    for (let i = 0; typeof fn === "function" && i < 32; i++) {
+      if (fn[MARK]) return fn;
+      fn = innerOf(fn);
+    }
+    return null;
+  }
+  // Is the hook still in BAWK.play's chain? Only a chain unwrapped down to what ours wrapped proves it gone; under an
+  // unmarked wrapper it is presumed there, so the tick never stacks a fresh wrapper on top of another mod's every second.
+  function stillHooked() {
+    let fn = hooked.B.play;
+    for (let i = 0; typeof fn === "function" && i < 32; i++) {
+      if (fn === hooked.wrap) return true;
+      if (fn === hooked.orig) return false;
+      const next = innerOf(fn);
+      if (!next) return true;
+      fn = next;
+    }
+    return typeof fn === "function";
+  }
   function hook() {
     const B = window.BAWK, cur = B && B.play;
-    if (typeof cur !== "function") return false;
-    if (cur[MARK]) {   // ours already (this script's earlier hook)
-      cur[MARK].live = true;
-      hooked = { B, orig: cur[MARK].orig, wrap: cur };
+    if (typeof cur !== "function") {
+      unhook();
+      return false;
+    }
+    const prev = hooked, found = ownIn(cur);
+    // A replaced BAWK or a removed hook: the old wrapper must never act again.
+    if (prev && prev.wrap !== found) prev.wrap[MARK].live = false;
+    if (found) {   // ours already (this script's earlier hook): switched back on, never stacked again
+      found[MARK].live = true;
+      hooked = { B, orig: found[MARK].orig, wrap: found };
       return true;
     }
+    hooked = null;
     const state = { live: true, orig: cur };
     const wrap = function (name, to) {
       if (state.live && running) {
@@ -920,9 +959,14 @@
   function unhook() {
     if (!hooked) return;
     const { B, orig, wrap } = hooked;
-    hooked = null;
-    wrap[MARK].live = false;   // if another script wrapped it since, ours stays in the chain but does nothing
-    try { if (B.play === wrap) B.play = orig; } catch { /* left as is */ }
+    wrap[MARK].live = false;
+    // Remember an inert wrapper under another mod so re-enabling can reuse it, even if that mod hides the chain.
+    try {
+      if (B.play === wrap) {
+        B.play = orig;
+        if (B.play === orig) hooked = null;
+      }
+    } catch { /* left as is */ }
   }
 
   /* ---- Settings ▸ the speaker tab ▸ Gun Sounds, next to Language ---- */
@@ -1369,7 +1413,9 @@
   let running = false, timer = 0;
   function tick() {
     if (!running) return;
-    if (!hooked || hooked.B !== window.BAWK || hooked.B.play !== hooked.wrap) hook();
+    // Re-hook only for a new BAWK or a hook that is provably gone; another mod's wrapper on top of ours is fine.
+    if (!hooked || hooked.B !== window.BAWK || (hooked.B.play !== hooked.wrap && !stillHooked())) hook();
+    else if (!hooked.wrap[MARK].live) hooked.wrap[MARK].live = true;
     if (!ui || !ui.cell.isConnected) injectUI();
     else keepBelowKillSounds();
   }
@@ -1414,7 +1460,7 @@
     export: () => exportText(saved),
     import(text) { save(parseSettings(text)); revert({ ...saved }); return { ...saved }; },
     slotOf,
-    status: () => ({ running, hooked: !!hooked, settingsShown: !!ui && ui.cell.isConnected, loaded: [...ready.keys()] }),
+    status: () => ({ running, hooked: !!hooked?.wrap[MARK].live, settingsShown: !!ui && ui.cell.isConnected, loaded: [...ready.keys()] }),
   };
 
   start();
