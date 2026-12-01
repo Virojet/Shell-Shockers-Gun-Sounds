@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.6
+// @version      1.6.7
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -116,7 +116,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.6";
+  const VERSION = "1.6.7";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -680,7 +680,11 @@
     src.addEventListener("ended", () => { voices.delete(v); try { g.disconnect(); } catch { /* already gone */ } });
     if (ctx.state === "suspended" || ctx.state === "interrupted") {
       const queuedAt = performance.now();
-      Promise.resolve(ctx.resume()).then(() => {
+      const B = window.BAWK;
+      if (B && typeof B.resume === "function") {
+        try { B.resume(); } catch {}
+      }
+      Promise.resolve(typeof ctx.resume === "function" ? ctx.resume() : null).then(() => {
         if (!running || v.cancelled || ctx.state !== "running" || performance.now() - queuedAt > RESUME_STALE_MS) {
           dropVoice(v);
           return;
@@ -747,6 +751,10 @@
   function findScene() {
     if (scene && !(scene.isDisposed || scene._isDisposed)) return scene;
     scene = null;
+    const direct = window.P?.scene;
+    if (direct && !(direct.isDisposed || direct._isDisposed) && Array.isArray(direct.cameras) && Array.isArray(direct.rootNodes)) {
+      return (scene = direct);
+    }
     for (const k of Object.getOwnPropertyNames(window)) {
       let v;
       try { v = window[k]; } catch { continue; }
@@ -972,7 +980,7 @@
   /* ---- Settings ▸ the speaker tab ▸ Gun Sounds, next to Language ---- */
   const CELL = "ss-gun-sounds";
   let ui = null, pending = null, customNames = {};
-  let pendingFiles = {}, fileGen = 0;   // files picked since the popup opened: list key → { file, name, buf }
+  let pendingFiles = {}, fileGen = 0, previewGen = 0;   // files picked since the popup opened: list key → { file, name, buf }
   const nameOf = key => pendingFiles[key] ? pendingFiles[key].name : customNames[key];
   const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M.9 2.5 4.5 6.5 8.1 2.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`;
   // The list takes the theme's colours (--ssg-*, read by paint()). Where the browser can style a dropdown's list
@@ -1255,6 +1263,7 @@
     ui = null;
     pendingFiles = {};
     fileGen++;
+    previewGen++;
   }
   // The list's colours come from the theme, as it colours the game's own dropdowns.
   function paint() {
@@ -1275,6 +1284,7 @@
     pending = to;
     pendingFiles = {};
     fileGen++;
+    previewGen++;
     refresh();
   }
   function refresh() {
@@ -1318,27 +1328,54 @@
   // The slot's pick, as it'd play in a game. A reload plays on the cue times of a real reload (an empty one, so the
   // bolt or slide is in it): your last primary's for Primary reload, the pistol's for Secondary reload.
   function preview(slot) {
+    if (!running) return;
+    const gen = ++previewGen;
     const p = pending || saved, shown = ui ? ui.slots[slot].key : slot;
     // Played for the gun shown, or else the one you last used.
     const gun = slot === "sreload" ? "cluck9mm" : shown.split(":")[1] || previewWeapon;
     const { sound, key: list } = resolve(shown, gun, p);
     if (sound === DEFAULT) return;
     const failed = err => {
+      if (!running || gen !== previewGen) return;
       warn(err);
       if (sound === CUSTOM) setNote(slot, "Can't play your file", true, "Can't play your saved file. Choose it again.");
       else setNote(slot, "Couldn't download", true, `${err.message}. Check your connection, then press Test to retry.`);
-      setTimeout(() => setNote(slot), 4000);
+      setTimeout(() => { if (running && gen === previewGen) setNote(slot); }, 4000);
     };
     const game = AUDIO.get(sound)?.game;
     if (game) {
       setNote(slot);
-      try { window.BAWK.play(game); } catch (err) { warn(err); }
+      const B = window.BAWK;
+      if (!B || typeof B.play !== "function") return;
+      if (B.sounds && !B.sounds[game]) return;
+      const ctx = B.audioCtx || B.ctx;
+      if (ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
+        const queuedAt = performance.now();
+        let rp = null;
+        if (typeof B.resume === "function") {
+          try { rp = B.resume(); } catch {}
+        }
+        if (typeof ctx.resume === "function") {
+          try {
+            const rp2 = ctx.resume();
+            if (!rp) rp = rp2;
+            else if (rp2) rp = Promise.all([Promise.resolve(rp), Promise.resolve(rp2)]);
+          } catch {}
+        }
+        Promise.resolve(rp).then(() => {
+          if (!running || gen !== previewGen || ctx.state !== "running" || performance.now() - queuedAt > RESUME_STALE_MS) return;
+          try { B.play(game); } catch (err) { warn(err); }
+        }, () => {});
+        return;
+      }
+      try { B.play(game); } catch (err) { warn(err); }
       return;
     }
     const reload = isReload(slot), times = TIMING[gun] || TIMING.eggk47;
     const kit = reload && kitById(sound);
     if (kit) {
       return kitClips(kit).then(() => {
+        if (!running || gen !== previewGen) return;
         setNote(slot);
         const cues = ROLES.filter(r => r in times).map(r => [times[r], kit[r] || (r === "pull" ? kit.action : null)])
           .filter(([, piece]) => piece);
@@ -1348,6 +1385,7 @@
     }
     const mine = sound === CUSTOM && pendingFiles[list];
     (mine ? Promise.resolve(pendingFiles[list].buf) : clip(sound, list)).then(buf => {
+      if (!running || gen !== previewGen) return;
       if (!buf) return setNote(slot, "Choose a file first", true, "Choose a sound file first.");
       setNote(slot);
       if (reload) {
@@ -1440,11 +1478,18 @@
   function stop() {
     if (!running) return;
     running = false;
+    previewGen++;
     clearInterval(timer);
     document.removeEventListener("click", onClick, true);
     unhook();
     removeUI();
     quiet();
+    if (own) {
+      const o = own;
+      own = null;
+      try { o.node.disconnect(); } catch {}
+      try { Promise.resolve(o.ctx.close?.()).catch(() => {}); } catch {}
+    }
     reloads = new WeakMap();
     playing.clear();
     primaryWeapons = new WeakMap();

@@ -8,7 +8,7 @@
 
 [![Install Gun Sounds](https://img.shields.io/badge/Install_Gun_Sounds-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Gun-Sounds/main/Shell-Shockers-Gun-Sounds.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.6.6-0E7697?style=flat-square)](./Shell-Shockers-Gun-Sounds.user.js)
+[![Version](https://img.shields.io/badge/version-1.6.7-0E7697?style=flat-square)](./Shell-Shockers-Gun-Sounds.user.js)
 [![Code license: MIT](https://img.shields.io/badge/code_license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-gun-sounds%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -118,6 +118,13 @@ The audio URLs use a fixed Git commit, so an existing script version always gets
 - **Sounds:** built-in sounds download from this project on GitHub (jsDelivr is the backup) the first time one is picked, then stay cached in your browser. Your own MP3s never leave your browser.
 
 ## Changelog
+
+### 1.6.7 — 2026-12-01
+- **Async preview & lifecycle guards:** added a `previewGen` generation counter (bumped on preview, revert, UI removal, and `stop()`) plus a `running` guard so rapid dropdown/Test clicks never stack out-of-order previews and pending previews never play after closing Settings or disabling via Mod Menu.
+- **Audio recovery & cleanup:** game-sound previews now check `window.BAWK?.play` / `sounds` and recover `suspended`/`interrupted` audio contexts via `BAWK.resume()` and `ctx.resume()` (dropping stale `>400 ms` clicks); `play()` also invokes `BAWK.resume()`; `stop()` closes and clears the fallback `AudioContext`; `findScene()` checks `window.P?.scene` first before scanning `window`.
+
+### 1.6.6 — 2026-11-30
+- **Audio & compatibility polish:** maintained 77-domain coverage and Greasy Fork packaging alignment.
 
 ### 1.6.5 — 2026-11-27
 - **Audio recovery:** recovers cleanly when browser audio is `suspended` or `interrupted` (such as after switching Bluetooth/audio devices or resuming a tab), awaiting `resume()` before starting playback and dropping stale queued shots so sounds never stack.
