@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.7
+// @version      1.6.8
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -116,7 +116,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.7";
+  const VERSION = "1.6.8";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -1108,6 +1108,11 @@
       Object.assign(input, { type: "file", accept: "audio/*,.mp3,.ogg,.wav,.m4a,.webm", hidden: true });
       const head = el("div", "ssg-head"), name = el("span", "ssg-name text_blue4", s.name);
       head.append(name, note);
+      // Screen readers name the list by the slot name above it, and read the file note as its description.
+      name.id = CELL + "-name-" + s.id;
+      note.id = CELL + "-note-" + s.id;
+      select.setAttribute("aria-labelledby", name.id);
+      select.setAttribute("aria-describedby", note.id);
       const col = el("div");
       slots[s.id] = { select, face, test, note, input, name, col, more: !!s.more, key: null };
       col.append(head, row(select, test), input);
@@ -1133,7 +1138,10 @@
     }
     const range = el("input", "ss_slider");
     Object.assign(range, { type: "range", min: "0", max: "1", step: "0.01" });
+    range.id = CELL + "-volume";
+    // The number beside the slider is its label's value; the slider itself says "Volume" and reads out a percent.
     const value = el("label", "ss_slider label text_blue4");
+    value.htmlFor = range.id;
     const everyone = el("input");
     everyone.type = "checkbox";
     const everyoneLabel = el("label", "ss_checkbox label", "Everyone's weapons ");
@@ -1165,7 +1173,10 @@
       importBtn.textContent = s ? "Imported" : "Not a settings file";
       setTimeout(() => { importBtn.textContent = "Import"; }, 2500);
     });
-    const slotGrid = el("div", "ssg-slots"), bottom = row(el("span", "ssg-name text_blue4", "Volume"), range, value);
+    const volName = el("span", "ssg-name text_blue4", "Volume");
+    volName.id = CELL + "-volume-name";
+    range.setAttribute("aria-labelledby", volName.id);
+    const slotGrid = el("div", "ssg-slots"), bottom = row(volName, range, value);
     bottom.classList.add("ssg-bottom");
     slotGrid.append(...rows);
     // Quick start: one click fills every list, and the one that matches the lists is lit.
@@ -1188,7 +1199,10 @@
     gunSelect.title = "Give one gun its own shot and reload. It starts on \"Same as all guns\".";
     gunSelect.addEventListener("pointerdown", paint);
     gunSelect.addEventListener("change", () => { me.gun = gunSelect.value; refresh(); });
-    const gunRow = row(el("span", "ssg-name text_blue4", "Set one gun"), gunSelect);
+    const gunName = el("span", "ssg-name text_blue4", "Set one gun");
+    gunName.id = CELL + "-gun-name";
+    gunSelect.setAttribute("aria-labelledby", gunName.id);
+    const gunRow = row(gunName, gunSelect);
     gunRow.classList.add("ssg-gun");
     const extra = row(everyoneLabel, exportBtn, importBtn, importInput);
     extra.classList.add("ssg-extra");
@@ -1213,6 +1227,7 @@
     range.addEventListener("input", () => {
       pending.volume = Math.min(1, Math.max(0, Number(range.value) || 0));
       value.textContent = String(Math.round(pending.volume * 100));
+      range.setAttribute("aria-valuetext", value.textContent + "%");
     });
     range.addEventListener("change", () => {
       const s = SLOTS.find(x => !isOff(pending, slots[x.id].key));
@@ -1314,6 +1329,7 @@
     ui.everyone.checked = p.everyone;
     ui.range.value = String(p.volume);
     ui.value.textContent = String(Math.round(p.volume * 100));
+    ui.range.setAttribute("aria-valuetext", ui.value.textContent + "%");
     ui.range.disabled = KEYS.every(k => isOff(p, k));
   }
   // With no text, the note names your file while "My MP3" is picked. A problem shows in red in a few words, with
