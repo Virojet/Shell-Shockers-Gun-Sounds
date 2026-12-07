@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.8
+// @version      1.6.9
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -96,8 +96,8 @@
    on the game's own reload cues, so they keep time with each gun.
 
    How it works: the game plays every sound through BAWK.play(name, output). The script wraps that call. When the name
-   is a weapon action, and it's your own (identified by the shooter's player-node position), the script plays your pick
-   instead and the game's sound is skipped. Every other
+   is a weapon action, and it's your own (identified by the shooter's player-node position, or on Shell Shockers 1.1
+   by the player the engine says the sound follows), the script plays your pick instead and the game's sound is skipped. Every other
    sound passes through untouched, and so does the game's code.
 
    Built-in sounds are downloaded from this project on GitHub the first time one is picked and kept in this
@@ -116,7 +116,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.8";
+  const VERSION = "1.6.9";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -742,6 +742,69 @@
     lastShots.set(by, src);
   }
 
+  /* ---- Shell Shockers 1.1 ----
+     1.1 runs matches in a Rust engine inside a worker, and Babylon's scene, camera and player nodes are gone, so the
+     test below can't tell your sounds from anyone else's. The engine says it instead: each frame it sends the page
+     ["frame", id, dt, eventsJson, hudJson, ...], where the HUD's "me" is your player number and each sound event
+     ({ t: "sound", name, pos, follow }) names the player it follows. The game plays those sounds in the order they
+     come, one BAWK.play call each, right after the frame arrives, so each call takes the first waiting event with its
+     name. A sound with no position (pos) plays flat, not from a place: those are yours. This only reads copies of the
+     engine's messages: nothing is changed, held back or sent. Each player gets one key object for the match (the
+     reloads below are kept per player), moved to where their last sound came from. */
+  const rust = { on: false, me: null, client: 0, queue: [], keys: new Map(), cur: null };
+  function rustFrame(ev) {
+    const msg = ev && ev.data;
+    if (!Array.isArray(msg) || msg[0] !== "frame") return;
+    rust.on = true;
+    rust.queue = [];
+    try {
+      if (msg[1] !== rust.client) {
+        rust.client = msg[1];
+        rust.keys = new Map();
+        rust.me = null;
+      }
+      if (typeof msg[4] === "string" && msg[4].indexOf('"me"') >= 0) {
+        const m = /"me":(-?\d+|null)/.exec(msg[4]);
+        if (m) rust.me = m[1] === "null" ? null : +m[1];
+      }
+      if (typeof msg[3] !== "string" || msg[3].indexOf('"sound"') < 0) return;
+      for (const e of JSON.parse(msg[3])) {
+        if (!e || e.t !== "sound" || typeof e.name !== "string") continue;
+        const pos = Array.isArray(e.pos) ? e.pos : null;
+        const by = pos && e.follow !== null && e.follow !== undefined ? e.follow : null;
+        let key = null;
+        if (pos && by !== null) {
+          key = rust.keys.get(by);
+          if (!key) rust.keys.set(by, key = { x: 0, y: 0, z: 0 });
+        } else if (pos) key = {};
+        if (key) [key.x, key.y, key.z] = pos;
+        rust.queue.push({ name: e.name, key, mine: !pos || (by !== null && by === rust.me) });
+      }
+    } catch (e) { warn("Reading the engine's sounds", e); }
+  }
+  function rustTake(name) {
+    if (!rust.on) return null;
+    const i = rust.queue.findIndex(e => e.name === name);
+    return i < 0 ? null : rust.queue.splice(i, 1)[0];
+  }
+  (() => {
+    const Native = window.Worker;
+    if (typeof Native !== "function") return;
+    try {
+      window.Worker = new Proxy(Native, {
+        construct(target, args, newTarget) {
+          const w = Reflect.construct(target, args, newTarget);
+          // The engine's worker is a module worker (rust/worker.js, or a blob: address when Better HUD loads it).
+          try {
+            const o = args[1];
+            if (/(?:^|\/)rust\/worker\.js(?:[?#]|$)/.test(String(args[0])) || (o && o.type === "module")) w.addEventListener("message", rustFrame);
+          } catch (e) { warn("Watching the game's engine", e); }
+          return w;
+        },
+      });
+    } catch (e) { warn("Watching the game's engine", e); }
+  })();
+
   /* ---- The hook ---- */
   const MARK = Symbol.for("ssGunSounds.hook");
   // Every shot, yours included, plays through a positional channel (BAWK.children[].channels[]) whose
@@ -768,6 +831,7 @@
     return null;
   }
   function soundPosition(B, to) {
+    if (rust.on) return rust.cur ? rust.cur.key : null;   // 1.1: the channel's position is set after BAWK.play
     for (const child of B.children || []) {
       const ch = child && child.channels && child.channels.find(c => c && c.node === to);
       if (ch) return ch.position;
@@ -776,6 +840,8 @@
   }
   function mine(B, to) {
     if (!to || to === B.inputNode || to === B.gainNode) return true;
+    // 1.1: the engine said whose sound it is. A positional sound it said nothing about stays the game's.
+    if (rust.on) return !!(rust.cur && rust.cur.mine);
     const pos = soundPosition(B, to);
     const s = findScene();
     if (!pos || !s) return true;   // can't tell: better your sound than none
@@ -920,6 +986,7 @@
     const state = { live: true, orig: cur };
     const wrap = function (name, to) {
       if (state.live && running) {
+        rust.cur = rustTake(name);
         try {
           const slot = slotOf(name);
           // A swap or a death ends a reload, and its sound with it.
@@ -954,7 +1021,7 @@
             }
             if (!buf) warm(sound, list);   // not ready yet: the game's own sound this time
           }
-        } catch (err) { warn(err); }
+        } catch (err) { warn(err); } finally { rust.cur = null; }
       }
       return cur.apply(this, arguments);
     };

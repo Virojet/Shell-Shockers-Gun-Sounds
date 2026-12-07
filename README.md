@@ -8,7 +8,7 @@
 
 [![Install Gun Sounds](https://img.shields.io/badge/Install_Gun_Sounds-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Gun-Sounds/main/Shell-Shockers-Gun-Sounds.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.6.8-0E7697?style=flat-square)](./Shell-Shockers-Gun-Sounds.user.js)
+[![Version](https://img.shields.io/badge/version-1.6.9-0E7697?style=flat-square)](./Shell-Shockers-Gun-Sounds.user.js)
 [![Code license: MIT](https://img.shields.io/badge/code_license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-gun-sounds%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -118,6 +118,9 @@ The audio URLs use a fixed Git commit, so an existing script version always gets
 - **Sounds:** built-in sounds download from this project on GitHub (jsDelivr is the backup) the first time one is picked, then stay cached in your browser. Your own MP3s never leave your browser.
 
 ## Changelog
+
+### 1.6.9 — 2026-12-06
+- **Shell Shockers 1.1:** your picks play for your own weapons only again. 1.1's new engine has no 3D scene for the script to look in, so it couldn't tell your shots from anyone else's, and every player's shots and reloads played your pick, flat, at your volume. It now asks the engine instead: each sound the engine sends names the player it follows, and the script reads that from the engine's own messages (it changes and sends nothing). Other players' shots and reloads keep the game's sounds unless **Everyone's weapons** is on, and reload kits keep time per player again. Shell Shockers 1.0 works as before. (Not yet checked in a real 1.1 match.)
 
 ### 1.6.8 — 2026-12-02
 - **Screen readers:** each sound list is named by the slot name above it (and reads your file's note as its description), "Set one gun" by its label, and the volume slider says "Volume" and reads out a percent. Nothing looks different.
