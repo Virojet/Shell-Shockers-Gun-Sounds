@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.9
+// @version      1.6.10
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
@@ -116,7 +116,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.9";
+  const VERSION = "1.6.10";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
@@ -1057,6 +1057,8 @@
   const CSS = `
 #settingsPopup:has(#${CELL}) { max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 #${CELL} { min-width: 0; grid-column: 1 / -1; }
+#settings_misc.settings-columns > #${CELL} { margin-top: var(--ss-space-md); }
+#settings_misc.settings-tab-hidden > #${CELL} { display: none; }   /* 1.2 keeps hidden tabs in the layout: this cell mustn't make the other tabs taller */
 #${CELL} [hidden] { display: none !important; }
 #${CELL} .ssg-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--ss-space-sm); }
 #${CELL} .ssg-slots > div { min-width: 0; }
@@ -1152,7 +1154,8 @@
     return e;
   }
   function injectUI() {
-    const grid = document.querySelector("#settings_misc > .display-grid");
+    // 1.2: the speaker tab is itself the grid (three columns); before 1.2 it held one.
+    const grid = document.querySelector("#settings_misc.settings-columns") || document.querySelector("#settings_misc > .display-grid");
     if (!grid) return;
     if (ui) removeUI();
     const cell = el("div", "f_col");
