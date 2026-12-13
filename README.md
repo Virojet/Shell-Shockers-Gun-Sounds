@@ -8,7 +8,7 @@
 
 [![Install Gun Sounds](https://img.shields.io/badge/Install_Gun_Sounds-one_click-2ea44f?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/Virojet/Shell-Shockers-Gun-Sounds/main/Shell-Shockers-Gun-Sounds.user.js)
 
-[![Version](https://img.shields.io/badge/version-1.6.10-0E7697?style=flat-square)](./Shell-Shockers-Gun-Sounds.user.js)
+[![Version](https://img.shields.io/badge/version-1.6.11-0E7697?style=flat-square)](./Shell-Shockers-Gun-Sounds.user.js)
 [![Code license: MIT](https://img.shields.io/badge/code_license-MIT-lightgrey?style=flat-square)](./LICENSE)
 [![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fvirojet-gun-sounds%2Finstalls&query=%24.value&label=installs&color=2ea44f&style=flat-square)](#privacy)
 
@@ -118,6 +118,9 @@ The audio URLs use a fixed Git commit, so an existing script version always gets
 - **Sounds:** built-in sounds download from this project on GitHub (jsDelivr is the backup) the first time one is picked, then stay cached in your browser. Your own MP3s never leave your browser.
 
 ## Changelog
+
+### 1.6.11 — 2026-12-13
+- **Icon:** a Gun Sounds icon (a white pistol with sound waves on the game's blue), shown on Greasy Fork and in your script manager. Nothing else changed.
 
 ### 1.6.10 — 2026-12-13
 - **Shell Shockers 1.2:** the settings are back in Settings ▸ the speaker tab. 1.2 rebuilt that tab as three columns, and the script was still looking for the old layout, so nothing showed up. Gun Sounds takes the full width under the game's settings (and under Kill Sounds and beside Smoke Logo if you have them), and no longer makes the other Settings tabs taller.

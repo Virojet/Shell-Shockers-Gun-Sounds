@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         Shell Shockers Gun Sounds
-// @version      1.6.10
+// @version      1.6.11
 // @description  Pick weapon, meme or custom sounds for shots, melee swings, reloads and the empty click in Shell Shockers.
 // @namespace    https://github.com/Virojet
 // @author       Virojet
+// @icon         data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAQTSURBVHhe7Z1BchsxDAR9z/PznrwtKVmRLLfJFblLkAAxXdUXLwhQxNz98eGIX7///M0gf3dK+CjZ5ftsCX+0LMt3Cw1/nOyT7xkG/hB5Tb6vW3hxOVa+tyt4WWkj3305vKCcI/ewBF5KzpX7mAovI9fIvUyBl5Br5X5M4XDpQ+7JBA6VvuS+hsJh0qfc2xA4RPqW+7sEm8sYco+nYFMZS+6zCzaTMeVem2EjGVPutQk2kbHlfg/hYdnuK/y2Wu65Cg/KdmuwboXccxEeku2+g/Ur5L5/wAOy3VZ4bqbc9zdYLPtthedmyr0/YaE8bws8M0vu/QkL5XXfwfoZcu+fsEiO8wjWzpL7VwCMPYK1M+T+FYATEn4vWYN11mr5Fz2CtS3nWDdDBeCC72B9y1nWWasAXLAFnnl3njXWKgAXbYFn3p1lnaUKwECPYO1RPess1fIHW4N1R/WssVYBGGwN1tVqWWOtAmBgCdb01FmqABhYgjW1uhuss1QBeCPh95olWNNTZ6UCULEGv/Mcv7/Cmp46KxWAiq3w3NF51pTq+N1aBaBiDzxb68HvrTWWKgAVe+DZWg9+96ACUPAM7FHqw+8eVABevAJ7sSf/7kUF4MWrsF8EFYD/joA9I5g+AKNg3yimDcBo2D+K6QJgBedEMU0ALOGsSKYIgBWcE1EF4ATsH9mtA2AF50R2ywBYw3mR3SoA1nDeDm4RAGs4bycVgDdw1m6GD4A1nLebYQNgDeftargAWMN5uxsmALPg3N11H4CZcHYG3QZgJpydyeUB8ADvlMmUAeBc3imTywKwgqP5vF8WUwSAs0t34Lcsbh0AzqSE3zM4PQAz4eySvfW7qQCcOLOTWwfgAe9wdBfW7G7KANRgXQa3D0DPbN41g9sGoGcuazM5PQCvWtI6g3fK5rYBeAfvktV0AeAdsrs0AA9nwJnybooAcJ78cvsAcJb87vYBuMF58ksFILkuAkBHw/7yyxQBuMEZ8q7LADwcDftLBSC9CkByFYDkug7Aw9Gwf2YVgOQqAMkN8d9DR8P+WQ3zv4Ot4JxshgnAw9GwfzYVgMKMTCoAhRmZfAYgSghGw/6Z/LZ8BSCf3H+IADy8CvtllPv/hEVePQv7ZJV7f8JCr56FfbLKvT9hoVd74Fl5EIAbLPZoDzybXe77Bzzg0VZ4TjYE4AYPebYEa+Rd7rkKD3q2BGvkXe75EB6WseV+m2ATGVPutRk2kjHlXrtgMxlL7vMUbCpjyD1egs2lb7m/IXCI9Cn3NhQOk77kvkzgUOlD7skUDpdr5X6mwEvINXIvU+Fl5Fy5jyXwUnKO3MNyeEFpI9/dFbysHCvf2y28uLwm3zcM/CGyT75naPjjZFm+25bwR2eX75MSPsqu8nev5B9rLjnNokFE2wAAAABJRU5ErkJggg==
 // @license      MIT
 // @homepageURL  https://github.com/Virojet/Shell-Shockers-Gun-Sounds
 // @supportURL   https://github.com/Virojet/Shell-Shockers-Gun-Sounds/issues
@@ -116,7 +117,7 @@
   "use strict";
   if (window.ssGunSounds) return;   // already running: Tampermonkey and the Mod Menu both started it
 
-  const VERSION = "1.6.10";
+  const VERSION = "1.6.11";
   const STORE = "ssGunSounds";
   const UI_STORE = STORE + ".ui";   // how the settings look (Advanced open or not), apart from the sounds
   // `kind` limits a sound to one kind of list, and `gun` a primary shot to that gun's category. The meme sounds (no
